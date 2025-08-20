@@ -1,0 +1,76 @@
+#include <Servo.h>
+
+// --- PENGATURAN PIN ---
+const int LDR_PIN = A0;      // Pin analog untuk sensor LDR
+const int SERVO_KIRI_PIN = D5; // Pin untuk servo kiri
+const int SERVO_KANAN_PIN = D8;// Pin untuk servo kanan
+
+// --- PENGATURAN AMBANG BATAS & SUDUT ---
+// PENTING: Nilai ini harus Anda sesuaikan melalui kalibrasi!
+// Nilai 400 ini hanya contoh untuk kondisi gelap.
+const int AMBANG_BATAS_CAHAYA = 400; 
+
+// Mendefinisikan sudut untuk posisi terbuka dan tertutup
+const int SUDUT_BUKA_KIRI = 0;      // Posisi 'terbuka' untuk servo kiri
+const int SUDUT_TUTUP_KIRI = 180;   // Posisi 'tertutup' untuk servo kiri
+
+const int SUDUT_BUKA_KANAN = 180;   // Posisi 'terbuka' untuk servo kanan (arah berlawanan)
+const int SUDUT_TUTUP_KANAN = 0;    // Posisi 'tertutup' untuk servo kanan (arah berlawanan)
+
+// Membuat objek untuk setiap servo
+Servo servoKiri;
+Servo servoKanan;
+
+// Variabel untuk menyimpan status terakhir agar tidak mengirim perintah berulang
+bool atapSudahTertutup = false;
+
+void setup() {
+  Serial.begin(115200);
+  Serial.println("Sistem Kontrol Atap Otomatis Siap.");
+
+  // Menghubungkan servo ke pinnya masing-masing
+  servoKiri.attach(SERVO_KIRI_PIN);
+  servoKanan.attach(SERVO_KANAN_PIN);
+
+  // Atur posisi awal (atap terbuka) saat program dimulai.
+  // Servo digerakkan ke sudut yang berlawanan untuk menciptakan gerakan simetris.
+  servoKiri.write(SUDUT_BUKA_KIRI);   // Servo kiri bergerak ke 0
+  servoKanan.write(SUDUT_BUKA_KANAN); // Servo kanan bergerak ke 180
+  Serial.println("Posisi awal: Atap Terbuka.");
+}
+
+void loop() {
+  // 1. Baca nilai intensitas cahaya dari LDR
+  int nilaiCahaya = analogRead(LDR_PIN);
+
+  // Tampilkan nilai cahaya ke Serial Monitor untuk membantu kalibrasi
+  Serial.print("Nilai Cahaya Saat Ini: ");
+  Serial.println(nilaiCahaya);
+
+  // 2. Logika Kontrol Atap
+  // Jika cahaya gelap DAN atap saat ini belum tertutup
+  if (nilaiCahaya < AMBANG_BATAS_CAHAYA && !atapSudahTertutup) {
+    Serial.println("Kondisi gelap terdeteksi. Menutup atap...");
+    
+    // Gerakkan servo dengan arah berlawanan untuk menutup
+    servoKiri.write(SUDUT_TUTUP_KIRI);   // Servo kiri bergerak ke 180
+    servoKanan.write(SUDUT_TUTUP_KANAN); // Servo kanan bergerak ke 0
+    
+    // Ubah status menjadi tertutup
+    atapSudahTertutup = true;
+  }
+  // Jika cahaya terang DAN atap saat ini sedang tertutup
+  else if (nilaiCahaya >= AMBANG_BATAS_CAHAYA && atapSudahTertutup) {
+    Serial.println("Kondisi terang terdeteksi. Membuka atap...");
+
+    // Gerakkan servo dengan arah berlawanan untuk membuka
+    servoKiri.write(SUDUT_BUKA_KIRI);    // Servo kiri bergerak ke 0
+    servoKanan.write(SUDUT_BUKA_KANAN);  // Servo kanan bergerak ke 180
+
+    // Ubah status menjadi terbuka
+    atapSudahTertutup = false;
+  }
+
+  // Beri jeda 1 detik sebelum melakukan pengecekan berikutnya
+  delay(1000);
+}
